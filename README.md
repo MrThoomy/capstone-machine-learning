@@ -75,7 +75,7 @@ uv sync                                   # install dependencies
 uv run pytest -rs                         # tests; Docker tests run if a daemon answers
 uv run pytest -rs --slow                  # also the slow ones (full collection, task validation)
 
-# Check that every task's tests accept its reference solutions and reject its planted bugs.
+# Check that record_store's tests accept its reference solutions and reject its planted bugs.
 uv run python -m harness validate-tasks --config configs/mock.yaml
 
 # Run the whole pipeline with the deterministic mock writer and editor.
@@ -121,7 +121,7 @@ request into main and every push to main. The Docker tests run but the slow ones
                               │
             runs/<run_id>/preferences.jsonl  (+ report, summary)
               │
-              └── TRL DPOTrainer + PEFT QLoRA ──► adapter
+              └── Custom DPO loop + PEFT QLoRA ──► adapter
 
   Every result and every model call is saved in runs/ (store.py) as it happens,
   so an interrupted run resumes where it stopped and a rerun makes no model calls.
@@ -298,9 +298,8 @@ what the team must review by hand.
   8 GB laptop, for cheap early checks. Its results never go into training
   data or the report.
 
-Settings that change results (models, prompts, budgets, sandbox limits,
-seeds) are part of the result keys. `execution` holds settings that never
-change results (how many containers run at once).
+Result keys include models, prompts, budgets and sandbox limits.
+`execution` controls how many containers run at once.
 
 ### Results and resuming
 
@@ -320,23 +319,24 @@ Each line of `preferences.jsonl` has the writer `prompt`, the `chosen` and
 `rule` and `pairing_mode`, whether the `strict` rule agrees
 (`strict_subset`), and the model-call keys of both programs.
 
-Every result is keyed by everything that determines it: the writer key
-includes the prompt template's contents, and the editor key includes the
-editor config, its prompt, the editor protocol version and the sandbox
-image. Changing any of these starts fresh results instead of mixing old
-and new. Infrastructure errors (Docker failed, the model server was down)
+The writer key includes the prompt template's contents, and the editor
+key includes the editor config, its prompt, the editor protocol version
+and the sandbox image. Changing any of these starts fresh results.
+The writer and editor keys omit the top-level collection seed. If you
+change that seed, use a separate `runs_dir` to avoid reusing cached results.
+Infrastructure errors (Docker failed, the model server was down)
 are never scored; the next run retries them.
 
 ### Status
 
-Everything in the proposal is built and has been run: collection, DPO
-training, the baselines, the held-out comparison of all five methods and
-the comment ablation ("Static-ranking baseline", "Correctness-only
-baseline" and "Comment ablation" below), and then the history suite and
-its follow-up experiments (`docs/final_report.md` §7). The one proposal
-item not applied to real results is the size-matching tool
-(`evaluation/matching.py`). Nothing is running now; `Task_list.md` lists
-what was done and what was dropped for the report deadline.
+We completed data collection, DPO training, the baselines, the held-out
+comparison of all five methods and the comment ablation ("Static-ranking
+baseline", "Correctness-only baseline" and "Comment ablation" below).
+We then ran the history suite and its follow-up experiments
+(`docs/final_report.md` §7).
+We built the size-matching tool (`evaluation/matching.py`) but did not
+apply it to real results. Section 4.3 of the [final course report](docs/final_report.pdf)
+and `Task_list.md` describe the goals we deferred or dropped.
 
 The maintainability-focused prompt is in
 `prompts/writer_maintainable_v1.md`, with the team's collection config
@@ -492,11 +492,11 @@ program's files; only unequal-score pairs are kept, with the largest score
 gaps retained up to the configured per-task pair cap (271 pairs from the 36
 train tasks). The second command keeps, for each task of our filtered
 training file, as many Radon pairs as that file has (largest gaps first, none
-longer than the training limit), so the baseline sees the same 28 tasks and
-160 pairs as our writer, and the third trains it with our writer's settings.
-The two writers then differ only in which program each pair prefers: 33 of
-the 160 Radon pairs are pairs of ours with the same winner, 22 are pairs of
-ours with the other winner, and 105 are pairs ours does not have. The
+longer than the training limit), so the baseline covers the same 28 tasks
+with 160 pairs. The third trains it with our writer's settings.
+The datasets differ in both pair selection and winner assignment. Of the
+160 Radon pairs, 33 match ours with the same winner, 22 match ours with
+the other winner, and 105 do not appear in our dataset. The
 trained writer is built like ours ("Serving the trained writer") and scored
 with `configs/rtx5070_eval_radon.yaml`. Results:
 `harness/results/radon_eval.md`.
@@ -518,11 +518,12 @@ The first command reads the store only. For each of the 28 tasks of our
 filtered training file it writes the first 8 passing programs in sample
 order, the programs the editor worked on and our pairs were built from (201
 programs, which include all 157 programs in our pairs). `harness.train_sft`
-has `harness.train_dpo`'s QLoRA setup and defaults (learning rate 2e-5, 2
-epochs, 8 examples per step, seed 42) with the plain supervised loss, the
-mean negative log-probability of each program's tokens. So this baseline
-sees the same programs as our writer but not which of them were easier to
-change. It is built like ours and scored with `configs/rtx5070_eval_sft.yaml`.
+uses the same QLoRA setup as our DPO writer and matches its training
+settings (learning rate 2e-5, 2 epochs, 8 examples per step, seed 42).
+It uses the plain supervised loss, the mean negative log-probability of
+each program's tokens. This baseline draws from the same pool of passing
+programs without seeing which were easier to change. It is built like
+ours and scored with `configs/rtx5070_eval_sft.yaml`.
 Results: `harness/results/sft_eval.md`.
 
 ### Comment ablation
@@ -651,7 +652,8 @@ they were before commit c066f99; see "Reproducibility" in
 # task by task, with a paired task bootstrap
 uv run python scripts/eval_compare.py --base configs/rtx5070_hist2_eval.yaml \
   --other configs/rtx5070_hist2_eval_hist2_rpo_d.yaml --out compare.md
-# pooled over training seeds (from scripts/)
+# Pool training seeds (from scripts/). First train, serve and evaluate
+# writer D with seeds 43 and 44 as well as 42.
 cd scripts && PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py --group base=base \
   --group d=_hist2_rpo_d,_hist2_rpo_d_s43,_hist2_rpo_d_s44
 # which designs each writer's programs use
