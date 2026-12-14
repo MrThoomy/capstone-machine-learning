@@ -10,6 +10,8 @@ experimental design.
 The [technical report](docs/final_report.md) provides additional experimental
 details and analysis. The [winner-only SFT diagnostic](harness/results/hist2_winner_sft.md)
 records the separate two-family comparison.
+The [experiment log](docs/experiment_log.md) links the preference-pair pilots,
+evaluation tools and their branch histories.
 
 ## Repository layout
 
