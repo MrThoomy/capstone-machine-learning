@@ -1,5 +1,7 @@
 # Training Coding Agents Using Later Modification Outcomes
 
+[Final course report (PDF)](docs/final_report.pdf)
+
 Our project asks whether training a code writer on how easily its programs
 can be changed later makes it write code that is easier to modify. See
 `docs/Project_Proposal_473_v2.docx.pdf` for the research question and the
