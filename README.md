@@ -4,7 +4,7 @@
 
 Our project asks whether training a code writer on how easily its programs
 can be changed later makes it write code that is easier to modify. See
-`docs/Project_Proposal_473_v2.docx.pdf` for the research question and the
+the [project proposal](docs/Project_Proposal_473_v2.docx.pdf) for the research question and the
 experimental design.
 
 The [technical report](docs/final_report.md) provides additional experimental
